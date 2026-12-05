@@ -64,7 +64,7 @@ async function createRoom() {
               </button>
             ))}
           </div>
-          <button className="primary-button" onClick={createRoom}>Tester la connexion <span>→</span></button>
+          <button className="primary-button" onClick={createRoom}>Création chambre <span>→</span></button>
           <div className="separator"><span /> OU REJOINDRE UNE SALLE <span /></div>
           <div className="join-row">
             <input aria-label="Code de la salle" placeholder="Entre le code de la salle" value={roomCode} onChange={(e) => setRoomCode(e.target.value)} maxLength={8} />
