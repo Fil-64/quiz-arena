@@ -10,14 +10,27 @@ export default function Home() {
   const [roomCode, setRoomCode] = useState("");
   const [message, setMessage] = useState("");
 
-  async function createRoom() {
-    setMessage("");
-    if (!supabase) {
-      setMessage("Le site est prêt ! La connexion Supabase sera activée à l’étape suivante.");
-      return;
-    }
-    setMessage("Connexion à Supabase réussie côté site. La création réelle des salles arrive à l’étape suivante.");
+  
+async function createRoom() {
+  setMessage("");
+
+  if (!supabase) {
+    setMessage("Configuration Supabase introuvable.");
+    return;
   }
+
+  const { error } = await supabase
+    .from("questions")
+    .select("id")
+    .limit(1);
+
+  if (error) {
+    setMessage("Connexion impossible : " + error.message);
+    return;
+  }
+
+  setMessage("Bravo ! QUIZ ARENA communique avec Supabase !");
+}
 
   function joinRoom() {
     setMessage(roomCode.trim()
