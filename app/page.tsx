@@ -237,16 +237,16 @@ async function joinRoom() {
           </div>
 
           <div className="username-field">
-  <label htmlFor="username">Ton pseudo</label>
-  <input
-    id="username"
-    type="text"
-    placeholder="Exemple : SuperJoueur"
-    value={username}
-    onChange={(e) => setUsername(e.target.value)}
-    maxLength={20}
-  />
-</div>
+            <label htmlFor="username">Ton pseudo</label>
+            <input
+              id="username"
+              type="text"
+              placeholder="Exemple : SuperJoueur"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              maxLength={20}
+            />
+          </div>
           <div className="categories">
             {categories.map((item, index) => (
               <button
