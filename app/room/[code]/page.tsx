@@ -44,6 +44,14 @@ export default function RoomPage() {
   const [starting, setStarting] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(20);
 
+  const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
+  const [answerResult, setAnswerResult] = useState<{
+    is_correct: boolean;
+    points: number;
+  } | null>(null);
+  const [answerMessage, setAnswerMessage] = useState("");
+  const [answerLoading, setAnswerLoading] = useState(false);
+
   useEffect(() => {
     if (!supabase) {
       setMessage("Connexion à Supabase impossible.");
@@ -102,7 +110,18 @@ export default function RoomPage() {
       if (!active) return;
 
       const currentRoom = data as Room;
-      setRoom(currentRoom);
+
+      setRoom((previous) => {
+        if (
+          previous?.current_question_id !== currentRoom.current_question_id
+        ) {
+          setSelectedAnswer(null);
+          setAnswerResult(null);
+          setAnswerMessage("");
+          setAnswerLoading(false);
+        }
+        return currentRoom;
+      });
 
       await loadQuestion(currentRoom.current_question_id);
     }
@@ -226,6 +245,69 @@ export default function RoomPage() {
       setMessage("Impossible de lancer la partie : " + details);
     } finally {
       setStarting(false);
+    }
+  }
+
+  async function submitAnswer(index: number) {
+    if (
+      !supabase ||
+      !room ||
+      !question ||
+      selectedAnswer !== null ||
+      answerLoading ||
+      secondsLeft <= 0
+    ) {
+      return;
+    }
+
+    setSelectedAnswer(index);
+    setAnswerLoading(true);
+    setAnswerMessage("");
+
+    try {
+      const { data, error } = await supabase.rpc("submit_quiz_answer", {
+        p_room_id: room.id,
+        p_question_id: question.id,
+        p_selected_answer: index,
+      });
+
+      if (error) throw error;
+
+      const result = data as {
+        is_correct: boolean;
+        points: number;
+      };
+
+      setAnswerResult(result);
+      setAnswerMessage(
+        result.is_correct
+          ? `Bonne réponse ! Tu gagnes ${result.points} points ! 🎉`
+          : "Mauvaise réponse ! Essaie la prochaine question."
+      );
+
+      const { data: updatedPlayers, error: playersError } = await supabase
+        .from("room_players")
+        .select("player_id, score, profiles(username)")
+        .eq("room_id", room.id);
+
+      if (!playersError && updatedPlayers) {
+        setPlayers(
+          updatedPlayers.map((item: any) => ({
+            player_id: item.player_id,
+            score: item.score,
+            username: item.profiles?.username || "Joueur",
+          }))
+        );
+      }
+    } catch (error) {
+      console.error("Erreur réponse :", error);
+      const details =
+        error instanceof Error ? error.message : String(error);
+
+      setSelectedAnswer(null);
+      setAnswerMessage(details);
+    } finally {
+      setAnswerLoading(false);
     }
   }
 
@@ -359,24 +441,82 @@ export default function RoomPage() {
                           marginTop: "24px",
                         }}
                       >
-                        {question.options.map((option, index) => (
-                          <div
-                            key={index}
-                            className="notice"
-                            style={{
-                              padding: "18px",
-                              textAlign: "center",
-                              fontWeight: "bold",
-                            }}
-                          >
-                            {option}
-                          </div>
-                        ))}
+                        {question.options.map((option, index) => {
+                          const isSelected = selectedAnswer === index;
+                          const isCorrectAnswer =
+                            answerResult?.is_correct && isSelected;
+                          const isWrongAnswer =
+                            answerResult &&
+                            !answerResult.is_correct &&
+                            isSelected;
+
+                          return (
+                            <button
+                              key={index}
+                              type="button"
+                              className="notice"
+                              onClick={() => submitAnswer(index)}
+                              disabled={
+                                selectedAnswer !== null ||
+                                answerLoading ||
+                                secondsLeft <= 0
+                              }
+                              style={{
+                                padding: "18px",
+                                textAlign: "center",
+                                fontWeight: "bold",
+                                cursor:
+                                  selectedAnswer !== null || secondsLeft <= 0
+                                    ? "not-allowed"
+                                    : "pointer",
+                                border: isCorrectAnswer
+                                  ? "3px solid #16a34a"
+                                  : isWrongAnswer
+                                  ? "3px solid #dc2626"
+                                  : "2px solid transparent",
+                                background: isCorrectAnswer
+                                  ? "#dcfce7"
+                                  : isWrongAnswer
+                                  ? "#fee2e2"
+                                  : "white",
+                                color: "#222",
+                                opacity:
+                                  selectedAnswer !== null && !isSelected
+                                    ? 0.6
+                                    : 1,
+                              }}
+                            >
+                              {String.fromCharCode(65 + index)}. {option}
+                            </button>
+                          );
+                        })}
                       </div>
 
-                      <p style={{ marginTop: "20px" }}>
-                        Prépare ta réponse !
-                      </p>
+                      {answerLoading && (
+                        <p style={{ marginTop: "20px" }}>
+                          Vérification de ta réponse...
+                        </p>
+                      )}
+
+                      {answerMessage && (
+                        <p
+                          className="notice"
+                          role="status"
+                          style={{ marginTop: "20px", fontWeight: "bold" }}
+                        >
+                          {answerMessage}
+                        </p>
+                      )}
+
+                      {selectedAnswer !== null && !answerResult && !answerLoading && (
+                        <p>Réponse envoyée.</p>
+                      )}
+
+                      {selectedAnswer === null && secondsLeft > 0 && (
+                        <p style={{ marginTop: "20px" }}>
+                          Choisis ta réponse !
+                        </p>
+                      )}
                     </>
                   ) : (
                     <p>Chargement de la question...</p>
@@ -387,6 +527,13 @@ export default function RoomPage() {
                       Temps écoulé ! La suite du jeu sera bientôt disponible.
                     </p>
                   )}
+
+                  <div className="separator">
+                    <span /> TON SCORE <span />
+                  </div>
+                  <h2 style={{ textAlign: "center" }}>
+                    {players.find((player) => player.player_id === myId)?.score ?? 0} points
+                  </h2>
                 </>
               ) : (
                 <h2>La partie est terminée.</h2>
