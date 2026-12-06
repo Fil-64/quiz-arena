@@ -222,7 +222,11 @@ async function joinRoom() {
         ? JSON.stringify(error, Object.getOwnPropertyNames(error))
         : String(error);
 
-    setMessage("ERREUR DÉTAILLÉE : " + details);
+    if (details.includes("Ce pseudo est déjà utilisé dans cette salle")) {
+  setMessage("Ce pseudo est déjà utilisé dans cette salle. Choisis-en un autre !");
+} else {
+  setMessage("Impossible de rejoindre la salle : " + details);
+}
 
   } finally {
     setLoading(false);
