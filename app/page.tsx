@@ -25,7 +25,11 @@ export default function Home() {
     setMessage("");
     setCreatedCode("");
     setLoading(true);
-
+if (!username.trim()) {
+  setMessage("Choisis un pseudo avant de continuer.");
+  setLoading(false);
+  return;
+}
     try {
       if (!supabase) {
         throw new Error("Configuration Supabase introuvable.");
@@ -55,7 +59,7 @@ export default function Home() {
         .upsert(
           {
             id: user.id,
-            username: "Joueur-" + user.id.slice(0, 6),
+           username: username.trim(),
           },
           { onConflict: "id" }
         );
@@ -156,6 +160,17 @@ export default function Home() {
             <span className="sparkle">✳</span>
           </div>
 
+          <div className="username-field">
+  <label htmlFor="username">Ton pseudo</label>
+  <input
+    id="username"
+    type="text"
+    placeholder="Exemple : SuperJoueur"
+    value={username}
+    onChange={(e) => setUsername(e.target.value)}
+    maxLength={20}
+  />
+</div>
           <div className="categories">
             {categories.map((item, index) => (
               <button
