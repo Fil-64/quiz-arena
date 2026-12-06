@@ -45,3 +45,32 @@ h1 span { color:var(--purple); }
 .features small { color:#9299ac; font-size:10px; }
 footer { max-width:1120px; margin:auto; padding:20px 28px 25px; border-top:1px solid #e9eaf3; display:flex; justify-content:space-between; color:#a0a6b8; font-size:9px; font-weight:700; letter-spacing:1px; }
 @media(max-width:520px) { .topbar{height:68px;padding:0 18px}.hero{margin-top:35px}h1{letter-spacing:-2px}.arena-card{padding:19px}.categories{gap:7px}.category{padding:0 8px;font-size:11px}.features{gap:16px}.features small{font-size:9px}footer{padding:18px;gap:12px;font-size:8px} }
+
+.username-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 20px;
+  width: 100%;
+}
+
+.username-field label {
+  font-weight: 700;
+  color: #333;
+  font-size: 14px;
+}
+
+.username-field input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 2px solid #e5e7eb;
+  border-radius: 12px;
+  font-size: 16px;
+  background: white;
+  color: #222;
+  outline: none;
+}
+
+.username-field input:focus {
+  border-color: #7657e8;
+}
