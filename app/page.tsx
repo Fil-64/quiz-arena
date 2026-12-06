@@ -95,37 +95,113 @@ if (!username.trim()) {
     }
   }
 
-  async function joinRoom() {
-    setMessage("");
+ 
+async function joinRoom() {
+  setMessage("");
+  setLoading(true);
 
+  try {
     if (!supabase) {
-      setMessage("Configuration Supabase introuvable.");
-      return;
+      throw new Error("Configuration Supabase introuvable.");
+    }
+
+    if (!username.trim()) {
+      throw new Error("Choisis un pseudo avant de rejoindre une salle.");
     }
 
     const code = roomCode.trim().toUpperCase();
 
     if (!code) {
-      setMessage("Entre d’abord le code de ta salle.");
-      return;
+      throw new Error("Entre le code de ta salle.");
     }
 
-    const { data, error } = await supabase
+    // Connexion anonyme
+    const { data: sessionData, error: sessionError } =
+      await supabase.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    let user = sessionData.session?.user ?? null;
+
+    if (!user) {
+      const { data, error } =
+        await supabase.auth.signInAnonymously();
+
+      if (error) throw error;
+      user = data.user;
+    }
+
+    if (!user) {
+      throw new Error("Connexion impossible.");
+    }
+
+    // Enregistrer le pseudo
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .upsert(
+        {
+          id: user.id,
+          username: username.trim(),
+        },
+        { onConflict: "id" }
+      );
+
+    if (profileError) throw profileError;
+
+    // Chercher la salle
+    const { data: room, error: roomError } = await supabase
       .from("rooms")
       .select("id, code, category, status")
       .eq("code", code)
       .maybeSingle();
 
-    if (error) {
-      setMessage("Erreur : " + error.message);
-    } else if (!data) {
-      setMessage("Aucune salle trouvée avec ce code.");
-    } else {
-      setMessage(
-        `Salle trouvée ! Catégorie : ${data.category}. Le jeu multijoueur sera activé à l'étape suivante.`
-      );
+    if (roomError) throw roomError;
+
+    if (!room) {
+      throw new Error("Aucune salle trouvée avec ce code.");
     }
+
+    if (room.status !== "waiting") {
+      throw new Error("Cette salle n'accepte plus de joueurs.");
+    }
+
+    // Vérifier si le joueur est déjà inscrit
+    const { data: existingPlayer, error: existingError } =
+      await supabase
+        .from("room_players")
+        .select("id")
+        .eq("room_id", room.id)
+        .eq("player_id", user.id)
+        .maybeSingle();
+
+    if (existingError) throw existingError;
+
+    // Inscrire le joueur
+    if (!existingPlayer) {
+      const { error: insertError } = await supabase
+        .from("room_players")
+        .insert({
+          room_id: room.id,
+          player_id: user.id,
+        });
+
+      if (insertError) throw insertError;
+    }
+
+    setMessage(
+      `Bravo ${username.trim()} ! Tu as rejoint la salle ${room.code}. Catégorie : ${room.category}.`
+    );
+
+  } catch (error) {
+    const details =
+      error instanceof Error ? error.message : "Erreur inconnue";
+
+    setMessage("Impossible de rejoindre la salle : " + details);
+  } finally {
+    setLoading(false);
   }
+}
+
 
   return (
     <main className="page-shell">
