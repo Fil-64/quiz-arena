@@ -86,7 +86,8 @@ if (!username.trim()) {
       if (roomError) throw roomError;
 
       setCreatedCode(room.code);
-    router.push(`/room/${roomCode}`);
+console.log("Code de la salle :", room.code);
+router.push(`/room/${room.code}`);
    } catch (error: any) {
   console.error("ERREUR REJOINDRE SALLE :", error);
 
