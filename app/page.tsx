@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
 const categories = [
@@ -14,6 +15,7 @@ const categories = [
 ];
 
 export default function Home() {
+  const router = useRouter();
   const [category, setCategory] = useState("Mix général");
   const [roomCode, setRoomCode] = useState("");
   const [message, setMessage] = useState("");
@@ -190,9 +192,7 @@ async function joinRoom() {
       if (insertError) throw insertError;
     }
 
-    setMessage(
-      `Bravo ${username.trim()} ! Tu as rejoint la salle ${room.code}. Catégorie : ${room.category}.`
-    );
+   router.push(`/room/${code}`);
 
   } catch (error) {
     console.error("Erreur complète lors de la connexion :", error);
