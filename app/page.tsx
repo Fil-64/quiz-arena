@@ -109,12 +109,19 @@ if (!user) {
 
       setCreatedCode(room.code);
       setMessage("Ta salle a été créée avec succès !");
-    } catch (error) {
-      const details =
-        error instanceof Error ? error.message : "Erreur inconnue";
+    } catch (error: any) {
+  console.error("Erreur complète :", error);
 
-      setMessage("Impossible de créer la salle : " + details);
-    } finally {
+  setMessage(
+    "ERREUR : " +
+    JSON.stringify({
+      message: error?.message,
+      code: error?.code,
+      details: error?.details,
+      hint: error?.hint
+    })
+  );
+} finally {
       setLoading(false);
     }
   }
