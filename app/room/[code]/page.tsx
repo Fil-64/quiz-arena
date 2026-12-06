@@ -101,8 +101,14 @@ setRoom(currentRoom);
                 console.error(error);
               });
             }
-          )
-          .subscribe();
+                   )
+          .subscribe((status, error) => {
+            console.log("État Realtime :", status);
+
+            if (error) {
+              console.error("Erreur Realtime :", error);
+            }
+          });
 
         if (active) setMessage("");
       } catch (error) {
