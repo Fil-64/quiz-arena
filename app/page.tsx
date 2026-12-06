@@ -38,10 +38,15 @@ export default function Home() {
   );
 }
 
-  async function createRoom() {
-    setMessage("");
-    setCreatedCode("");
-    setLoading(true);
+ const [loading, setLoading] = useState(false);
+
+async function createRoom() {
+  setMessage("");
+  setCreatedCode("");
+  setLoading(true);
+
+  // Le reste de ton code de création de salle reste ici.
+}
 
     try {
       if (!supabase) {
