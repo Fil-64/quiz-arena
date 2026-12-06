@@ -60,11 +60,13 @@ export default function RoomPage() {
           .eq("code", code)
           .maybeSingle();
 
-        if (roomError) throw roomError;
-        if (!roomData) throw new Error("Salle introuvable.");
+       if (roomError) throw roomError;
+if (!roomData) throw new Error("Salle introuvable.");
 
-        if (!active) return;
-        setRoom(roomData);
+const currentRoom = roomData;
+
+if (!active) return;
+setRoom(currentRoom);
 
         async function loadPlayers() {
           const { data, error } = await supabase!
