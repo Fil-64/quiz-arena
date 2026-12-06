@@ -85,12 +85,18 @@ if (!username.trim()) {
 
       setCreatedCode(room.code);
       setMessage("Ta salle a été créée avec succès !");
-    } catch (error) {
-      const details =
-        error instanceof Error ? error.message : "Erreur inconnue";
+   } catch (error: any) {
+  console.error("ERREUR REJOINDRE SALLE :", error);
 
-      setMessage("Impossible de créer la salle : " + details);
-    } finally {
+  const details =
+    error?.message ||
+    error?.details ||
+    error?.hint ||
+    JSON.stringify(error) ||
+    String(error);
+
+  setMessage("Impossible de rejoindre la salle : " + details);
+} finally {
       setLoading(false);
     }
   }
