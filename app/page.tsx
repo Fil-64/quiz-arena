@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
@@ -22,6 +22,14 @@ export default function Home() {
   const [createdCode, setCreatedCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [username, setUsername] = useState("");
+  useEffect(() => {
+  const params = new URLSearchParams(window.location.search);
+  const codeFromUrl = params.get("code");
+
+  if (codeFromUrl) {
+    setRoomCode(codeFromUrl.toUpperCase());
+  }
+}, []);
 
   async function createRoom() {
     setMessage("");
@@ -97,8 +105,6 @@ const { error: playerError } = await supabase
 if (playerError) throw playerError;
 
 setCreatedCode(room.code);
-console.log("Code de la salle :", room.code);
-router.push(`/room/${room.code}`);
 console.log("Code de la salle :", room.code);
 router.push(`/room/${room.code}`);
    } catch (error: any) {
