@@ -19,6 +19,26 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [createdCode, setCreatedCode] = useState("");
   const [loading, setLoading] = useState(false);
+  async function testAnonymousLogin() {
+  if (!supabase) {
+    setMessage("Supabase non configuré.");
+    return;
+  }
+
+  const { data, error } =
+    await supabase.auth.signInAnonymously();
+
+  if (error) {
+    setMessage("Erreur de connexion : " + error.message);
+    return;
+  }
+
+  setMessage(
+    data.session
+      ? "Connexion anonyme réussie !"
+      : "Aucune session reçue."
+  );
+}
 
   async function createRoom() {
     setMessage("");
