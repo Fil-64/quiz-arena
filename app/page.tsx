@@ -83,9 +83,22 @@ if (!username.trim()) {
         .select("id, code, category, status")
         .single();
 
-      if (roomError) throw roomError;
+    if (roomError) throw roomError;
 
-      setCreatedCode(room.code);
+// Ajouter automatiquement le créateur comme premier joueur
+const { error: playerError } = await supabase
+  .from("room_players")
+  .insert({
+    room_id: room.id,
+    player_id: user.id,
+    score: 0,
+  });
+
+if (playerError) throw playerError;
+
+setCreatedCode(room.code);
+console.log("Code de la salle :", room.code);
+router.push(`/room/${room.code}`);
 console.log("Code de la salle :", room.code);
 router.push(`/room/${room.code}`);
    } catch (error: any) {
