@@ -220,9 +220,7 @@ console.log("HOST ID :", user.id);
             onClick={createRoom}
             disabled={loading}
           >
-           <button onClick={testAnonymousLogin}>
-  Tester la connexion anonyme
-</button>
+          
             {loading ? "Création en cours..." : "Créer une partie"}
             <span>→</span>
           </button>
