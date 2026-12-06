@@ -19,66 +19,36 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [createdCode, setCreatedCode] = useState("");
   const [loading, setLoading] = useState(false);
-     setMessage("Supabase non configuré.");
-    return;
-  }
 
-  const { data, error } =
-    await supabase.auth.signInAnonymously();
-
-  if (error) {
-    setMessage("Erreur de connexion : " + error.message);
-    return;
-  }
-
-  setMessage(
-    data.session
-      ? "Connexion anonyme réussie !"
-      : "Aucune session reçue."
-  );
-}
-
- const [loading, setLoading] = useState(false);
-
-async function createRoom() {
-  setMessage("");
-  setCreatedCode("");
-  setLoading(true);
-
-  // Le reste de ton code de création de salle reste ici.
-}
+  async function createRoom() {
+    setMessage("");
+    setCreatedCode("");
+    setLoading(true);
 
     try {
       if (!supabase) {
         throw new Error("Configuration Supabase introuvable.");
       }
 
-      // Connexion anonyme
       const { data: sessionData, error: sessionError } =
-  await supabase.auth.getSession();
+        await supabase.auth.getSession();
 
-if (sessionError) throw sessionError;
+      if (sessionError) throw sessionError;
 
-let user = sessionData.session?.user ?? null;
-
-if (!user) {
-  const { data, error } =
-    await supabase.auth.signInAnonymously();
-
-  if (error) throw error;
-
-  user = data.user;
-}
-
-if (!user) {
-  throw new Error("Connexion anonyme impossible.");
-}
+      let user = sessionData.session?.user ?? null;
 
       if (!user) {
-        throw new Error("Impossible de créer ton profil joueur.");
+        const { data, error } =
+          await supabase.auth.signInAnonymously();
+
+        if (error) throw error;
+        user = data.user;
       }
 
-      // Création du profil
+      if (!user) {
+        throw new Error("Connexion anonyme impossible.");
+      }
+
       const { error: profileError } = await supabase
         .from("profiles")
         .upsert(
@@ -91,19 +61,11 @@ if (!user) {
 
       if (profileError) throw profileError;
 
-      // Création du code de salle
       const code = crypto.randomUUID()
         .replace(/-/g, "")
         .slice(0, 6)
         .toUpperCase();
 
-      const { data: checkSession } =
-  await supabase.auth.getSession();
-
-console.log("SESSION :", checkSession.session);
-console.log("USER ID :", user.id);
-console.log("HOST ID :", user.id);
-      // Création du salon
       const { data: room, error: roomError } = await supabase
         .from("rooms")
         .insert({
@@ -118,19 +80,12 @@ console.log("HOST ID :", user.id);
 
       setCreatedCode(room.code);
       setMessage("Ta salle a été créée avec succès !");
-    } catch (error: any) {
-  console.error("Erreur complète :", error);
+    } catch (error) {
+      const details =
+        error instanceof Error ? error.message : "Erreur inconnue";
 
-  setMessage(
-    "ERREUR : " +
-    JSON.stringify({
-      message: error?.message,
-      code: error?.code,
-      details: error?.details,
-      hint: error?.hint
-    })
-  );
-} finally {
+      setMessage("Impossible de créer la salle : " + details);
+    } finally {
       setLoading(false);
     }
   }
@@ -223,7 +178,6 @@ console.log("HOST ID :", user.id);
             onClick={createRoom}
             disabled={loading}
           >
-          
             {loading ? "Création en cours..." : "Créer une partie"}
             <span>→</span>
           </button>
