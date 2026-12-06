@@ -94,6 +94,12 @@ if (!user) {
         .slice(0, 6)
         .toUpperCase();
 
+      const { data: checkSession } =
+  await supabase.auth.getSession();
+
+console.log("SESSION :", checkSession.session);
+console.log("USER ID :", user.id);
+console.log("HOST ID :", user.id);
       // Création du salon
       const { data: room, error: roomError } = await supabase
         .from("rooms")
