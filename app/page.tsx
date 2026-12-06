@@ -102,6 +102,7 @@ if (!username.trim()) {
   }
 
  
+
 async function joinRoom() {
   setMessage("");
   setLoading(true);
@@ -121,7 +122,6 @@ async function joinRoom() {
       throw new Error("Entre le code de ta salle.");
     }
 
-    // Connexion anonyme
     const { data: sessionData, error: sessionError } =
       await supabase.auth.getSession();
 
@@ -138,10 +138,9 @@ async function joinRoom() {
     }
 
     if (!user) {
-      throw new Error("Connexion impossible.");
+      throw new Error("Connexion anonyme impossible.");
     }
 
-    // Enregistrer le pseudo
     const { error: profileError } = await supabase
       .from("profiles")
       .upsert(
@@ -154,7 +153,6 @@ async function joinRoom() {
 
     if (profileError) throw profileError;
 
-    // Chercher la salle
     const { data: room, error: roomError } = await supabase
       .from("rooms")
       .select("id, code, category, status")
@@ -171,7 +169,6 @@ async function joinRoom() {
       throw new Error("Cette salle n'accepte plus de joueurs.");
     }
 
-    // Vérifier si le joueur est déjà inscrit
     const { data: existingPlayer, error: existingError } =
       await supabase
         .from("room_players")
@@ -182,7 +179,6 @@ async function joinRoom() {
 
     if (existingError) throw existingError;
 
-    // Inscrire le joueur
     if (!existingPlayer) {
       const { error: insertError } = await supabase
         .from("room_players")
@@ -199,10 +195,15 @@ async function joinRoom() {
     );
 
   } catch (error) {
-    const details =
-      error instanceof Error ? error.message : "Erreur inconnue";
+    console.error("Erreur complète lors de la connexion :", error);
 
-    setMessage("Impossible de rejoindre la salle : " + details);
+    const details =
+      error && typeof error === "object"
+        ? JSON.stringify(error, Object.getOwnPropertyNames(error))
+        : String(error);
+
+    setMessage("ERREUR DÉTAILLÉE : " + details);
+
   } finally {
     setLoading(false);
   }
