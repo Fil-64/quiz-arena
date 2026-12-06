@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { QRCodeSVG } from "qrcode.react";
@@ -51,6 +51,9 @@ export default function RoomPage() {
   } | null>(null);
   const [answerMessage, setAnswerMessage] = useState("");
   const [answerLoading, setAnswerLoading] = useState(false);
+
+  // Empêche les appels répétés pour une même question sur cet appareil.
+  const advanceAttemptRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!supabase) {
@@ -120,6 +123,7 @@ export default function RoomPage() {
           setAnswerMessage("");
           setAnswerLoading(false);
         }
+
         return currentRoom;
       });
 
@@ -206,6 +210,7 @@ export default function RoomPage() {
     };
   }, [code]);
 
+  // Compte à rebours synchronisé grâce à l'heure enregistrée dans Supabase.
   useEffect(() => {
     if (!room?.question_started_at || room.status !== "playing") {
       setSecondsLeft(20);
@@ -223,6 +228,70 @@ export default function RoomPage() {
 
     return () => clearInterval(interval);
   }, [room?.question_started_at, room?.status]);
+
+  // Passage automatique à la question suivante.
+  useEffect(() => {
+    if (
+      !supabase ||
+      !room ||
+      room.status !== "playing" ||
+      !room.current_question_id ||
+      !room.question_started_at
+    ) {
+      return;
+    }
+
+    const deadline =
+      new Date(room.question_started_at).getTime() + 20_000;
+
+    if (Date.now() < deadline) return;
+
+    const questionKey = `${room.id}:${room.current_question_id}`;
+
+    if (advanceAttemptRef.current.has(questionKey)) return;
+
+    advanceAttemptRef.current.add(questionKey);
+
+    let active = true;
+
+    async function advanceQuestion() {
+      try {
+        const { data, error } = await supabase!.rpc(
+          "advance_room_question",
+          {
+            p_room_id: room!.id,
+          }
+        );
+
+        if (error) throw error;
+
+        if (active && data?.finished) {
+          setMessage("La partie est terminée !");
+        }
+      } catch (error) {
+        console.error("Erreur passage à la question suivante :", error);
+
+        if (active) {
+          const details =
+            error instanceof Error ? error.message : String(error);
+
+          setMessage("Impossible de passer à la question suivante : " + details);
+        }
+      }
+    }
+
+    advanceQuestion();
+
+    return () => {
+      active = false;
+    };
+  }, [
+    room?.id,
+    room?.status,
+    room?.current_question_id,
+    room?.question_started_at,
+    secondsLeft,
+  ]);
 
   async function startGame() {
     if (!supabase || !room) return;
@@ -242,6 +311,7 @@ export default function RoomPage() {
       console.error("Erreur lancement :", error);
       const details =
         error instanceof Error ? error.message : String(error);
+
       setMessage("Impossible de lancer la partie : " + details);
     } finally {
       setStarting(false);
@@ -311,6 +381,10 @@ export default function RoomPage() {
     }
   }
 
+  const sortedPlayers = [...players].sort(
+    (a, b) => b.score - a.score
+  );
+
   return (
     <main className="page-shell">
       <nav className="topbar">
@@ -318,7 +392,12 @@ export default function RoomPage() {
           <span className="brand-mark">Q</span> QUIZ <b>ARENA</b>
         </a>
         <span className="online-pill">
-          <i /> {room?.status === "playing" ? "Partie en cours" : "Salle d'attente"}
+          <i />{" "}
+          {room?.status === "playing"
+            ? "Partie en cours"
+            : room?.status === "finished"
+            ? "Partie terminée"
+            : "Salle d'attente"}
         </span>
       </nav>
 
@@ -508,9 +587,9 @@ export default function RoomPage() {
                         </p>
                       )}
 
-                      {selectedAnswer !== null && !answerResult && !answerLoading && (
-                        <p>Réponse envoyée.</p>
-                      )}
+                      {selectedAnswer !== null &&
+                        !answerResult &&
+                        !answerLoading && <p>Réponse envoyée.</p>}
 
                       {selectedAnswer === null && secondsLeft > 0 && (
                         <p style={{ marginTop: "20px" }}>
@@ -524,7 +603,7 @@ export default function RoomPage() {
 
                   {secondsLeft === 0 && (
                     <p className="notice">
-                      Temps écoulé ! La suite du jeu sera bientôt disponible.
+                      Temps écoulé ! Préparation de la question suivante...
                     </p>
                   )}
 
@@ -535,8 +614,62 @@ export default function RoomPage() {
                     {players.find((player) => player.player_id === myId)?.score ?? 0} points
                   </h2>
                 </>
+              ) : room.status === "finished" ? (
+                <>
+                  <span className="step-label">QUIZ ARENA</span>
+                  <h2 style={{ textAlign: "center" }}>
+                    🏆 Partie terminée !
+                  </h2>
+                  <p style={{ textAlign: "center" }}>
+                    Voici le classement final des joueurs.
+                  </p>
+
+                  <div className="separator">
+                    <span /> CLASSEMENT FINAL <span />
+                  </div>
+
+                  {sortedPlayers.map((player, index) => (
+                    <div
+                      key={player.player_id}
+                      className="notice"
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        marginBottom: "10px",
+                        padding: "16px",
+                      }}
+                    >
+                      <strong>
+                        {index === 0
+                          ? "🥇"
+                          : index === 1
+                          ? "🥈"
+                          : index === 2
+                          ? "🥉"
+                          : `${index + 1}.`}{" "}
+                        {player.username}
+                        {player.player_id === myId ? " (toi)" : ""}
+                      </strong>
+                      <strong>{player.score} points</strong>
+                    </div>
+                  ))}
+
+                  <a
+                    className="primary-button"
+                    href="/"
+                    style={{
+                      display: "block",
+                      textAlign: "center",
+                      textDecoration: "none",
+                      marginTop: "24px",
+                    }}
+                  >
+                    Retour à l'accueil →
+                  </a>
+                </>
               ) : (
-                <h2>La partie est terminée.</h2>
+                <h2>État de la salle : {room.status}</h2>
               )}
             </>
           ) : (
@@ -544,7 +677,9 @@ export default function RoomPage() {
           )}
 
           {message && !loading && (
-            <p className="notice" role="status">{message}</p>
+            <p className="notice" role="status">
+              {message}
+            </p>
           )}
         </div>
       </section>
