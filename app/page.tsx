@@ -19,7 +19,7 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [createdCode, setCreatedCode] = useState("");
   const [loading, setLoading] = useState(false);
-  async function testAnonymousLogin() {
+ {
   if (!supabase) {
     setMessage("Supabase non configuré.");
     return;
