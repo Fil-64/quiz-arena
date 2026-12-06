@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { QRCodeSVG } from "qrcode.react";
 
 type Player = {
   player_id: string;
@@ -158,6 +159,31 @@ setRoom(currentRoom);
               <p>Code de la salle</p>
               <h1>{room.code}</h1>
               <p>Catégorie : {room.category}</p>
+              <div
+  style={{
+    background: "white",
+    padding: "20px",
+    borderRadius: "16px",
+    margin: "20px auto",
+    textAlign: "center",
+    maxWidth: "260px",
+  }}
+>
+  <p style={{ color: "#333", fontWeight: "bold" }}>
+    Scanne ce QR Code pour rejoindre la salle
+  </p>
+
+  <QRCodeSVG
+    value={`https://quiz-arena-rtvm.vercel.app/?code=${room.code}`}
+    size={200}
+    level="H"
+    includeMargin
+  />
+
+  <p style={{ color: "#555", fontSize: "13px" }}>
+    Scanne avec l'appareil photo de ton téléphone
+  </p>
+</div>
 
               <div className="separator">
                 <span /> JOUEURS PRÉSENTS ({players.length}) <span />
