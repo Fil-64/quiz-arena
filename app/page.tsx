@@ -19,6 +19,7 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [createdCode, setCreatedCode] = useState("");
   const [loading, setLoading] = useState(false);
+  const [username, setUsername] = useState("");
 
   async function createRoom() {
     setMessage("");
