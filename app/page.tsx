@@ -19,8 +19,7 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [createdCode, setCreatedCode] = useState("");
   const [loading, setLoading] = useState(false);
- 
-    setMessage("Supabase non configuré.");
+     setMessage("Supabase non configuré.");
     return;
   }
 
