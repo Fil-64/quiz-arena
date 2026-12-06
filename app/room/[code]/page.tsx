@@ -72,8 +72,7 @@ setRoom(currentRoom);
           const { data, error } = await supabase!
             .from("room_players")
             .select("player_id, score, profiles(username)")
-            .eq("room_id", roomData.id);
-
+            .eq("room_id", currentRoom.id);
           if (error) throw error;
 
           const formattedPlayers = (data || []).map((item: any) => ({
@@ -88,14 +87,14 @@ setRoom(currentRoom);
         await loadPlayers();
 
         channel = supabase!
-          .channel("room-" + roomData.id)
+         .channel("room-" + currentRoom.id)
           .on(
             "postgres_changes",
             {
               event: "*",
               schema: "public",
               table: "room_players",
-              filter: "room_id=eq." + roomData.id,
+             filter: "room_id=eq." + currentRoom.id,
             },
             () => {
               loadPlayers().catch((error) => {
