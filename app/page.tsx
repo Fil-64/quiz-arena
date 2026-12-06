@@ -207,6 +207,9 @@ if (!user) {
             onClick={createRoom}
             disabled={loading}
           >
+           <button onClick={testAnonymousLogin}>
+  Tester la connexion anonyme
+</button>
             {loading ? "Création en cours..." : "Créer une partie"}
             <span>→</span>
           </button>
