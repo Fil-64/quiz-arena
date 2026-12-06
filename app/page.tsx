@@ -31,18 +31,25 @@ export default function Home() {
       }
 
       // Connexion anonyme
-      let { data: { user }, error: authError } =
-        await supabase.auth.getUser();
+      const { data: sessionData, error: sessionError } =
+  await supabase.auth.getSession();
 
-      if (authError) throw authError;
+if (sessionError) throw sessionError;
 
-      if (!user) {
-        const { data, error } =
-          await supabase.auth.signInAnonymously();
+let user = sessionData.session?.user ?? null;
 
-        if (error) throw error;
-        user = data.user;
-      }
+if (!user) {
+  const { data, error } =
+    await supabase.auth.signInAnonymously();
+
+  if (error) throw error;
+
+  user = data.user;
+}
+
+if (!user) {
+  throw new Error("Connexion anonyme impossible.");
+}
 
       if (!user) {
         throw new Error("Impossible de créer ton profil joueur.");
