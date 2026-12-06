@@ -18,6 +18,17 @@ type Room = {
   category: string;
   status: string;
   host_id: string | null;
+  current_question_id: string | null;
+  question_started_at: string | null;
+  question_number: number;
+  total_questions: number;
+};
+
+type Question = {
+  id: string;
+  category: string;
+  question: string;
+  options: string[];
 };
 
 export default function RoomPage() {
@@ -26,9 +37,12 @@ export default function RoomPage() {
 
   const [room, setRoom] = useState<Room | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
+  const [question, setQuestion] = useState<Question | null>(null);
   const [myId, setMyId] = useState("");
   const [message, setMessage] = useState("Chargement de la salle...");
   const [loading, setLoading] = useState(true);
+  const [starting, setStarting] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(20);
 
   useEffect(() => {
     if (!supabase) {
@@ -39,6 +53,59 @@ export default function RoomPage() {
 
     let active = true;
     let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    async function loadPlayers(roomId: string) {
+      const { data, error } = await supabase!
+        .from("room_players")
+        .select("player_id, score, profiles(username)")
+        .eq("room_id", roomId);
+
+      if (error) throw error;
+
+      const formattedPlayers = (data || []).map((item: any) => ({
+        player_id: item.player_id,
+        score: item.score,
+        username: item.profiles?.username || "Joueur",
+      }));
+
+      if (active) setPlayers(formattedPlayers);
+    }
+
+    async function loadQuestion(questionId: string | null) {
+      if (!questionId) {
+        if (active) setQuestion(null);
+        return;
+      }
+
+      const { data, error } = await supabase!
+        .from("questions")
+        .select("id, category, question, options")
+        .eq("id", questionId)
+        .single();
+
+      if (error) throw error;
+      if (active) setQuestion(data as Question);
+    }
+
+    async function refreshRoom(roomId?: string) {
+      const query = supabase!
+        .from("rooms")
+        .select(
+          "id, code, category, status, host_id, current_question_id, question_started_at, question_number, total_questions"
+        );
+
+      const { data, error } = roomId
+        ? await query.eq("id", roomId).single()
+        : await query.eq("code", code).single();
+
+      if (error) throw error;
+      if (!active) return;
+
+      const currentRoom = data as Room;
+      setRoom(currentRoom);
+
+      await loadQuestion(currentRoom.current_question_id);
+    }
 
     async function loadRoom() {
       try {
@@ -55,60 +122,47 @@ export default function RoomPage() {
 
         if (active) setMyId(user.id);
 
+        await refreshRoom();
+
         const { data: roomData, error: roomError } = await supabase!
           .from("rooms")
-          .select("id, code, category, status, host_id")
+          .select("id")
           .eq("code", code)
-          .maybeSingle();
+          .single();
 
-       if (roomError) throw roomError;
-if (!roomData) throw new Error("Salle introuvable.");
+        if (roomError) throw roomError;
 
-const currentRoom = roomData;
-
-if (!active) return;
-setRoom(currentRoom);
-
-        async function loadPlayers() {
-          const { data, error } = await supabase!
-            .from("room_players")
-            .select("player_id, score, profiles(username)")
-            .eq("room_id", currentRoom.id);
-          if (error) throw error;
-
-          const formattedPlayers = (data || []).map((item: any) => ({
-            player_id: item.player_id,
-            score: item.score,
-            username: item.profiles?.username || "Joueur",
-          }));
-
-          if (active) setPlayers(formattedPlayers);
-        }
-
-        await loadPlayers();
+        await loadPlayers(roomData.id);
 
         channel = supabase!
-         .channel("room-" + currentRoom.id)
+          .channel("room-" + roomData.id)
           .on(
             "postgres_changes",
             {
               event: "*",
               schema: "public",
               table: "room_players",
-             filter: "room_id=eq." + currentRoom.id,
+              filter: "room_id=eq." + roomData.id,
             },
             () => {
-              loadPlayers().catch((error) => {
-                console.error(error);
-              });
+              loadPlayers(roomData.id).catch(console.error);
             }
-                   )
+          )
+          .on(
+            "postgres_changes",
+            {
+              event: "UPDATE",
+              schema: "public",
+              table: "rooms",
+              filter: "id=eq." + roomData.id,
+            },
+            () => {
+              refreshRoom(roomData.id).catch(console.error);
+            }
+          )
           .subscribe((status, error) => {
             console.log("État Realtime :", status);
-
-            if (error) {
-              console.error("Erreur Realtime :", error);
-            }
+            if (error) console.error("Erreur Realtime :", error);
           });
 
         if (active) setMessage("");
@@ -133,13 +187,57 @@ setRoom(currentRoom);
     };
   }, [code]);
 
+  useEffect(() => {
+    if (!room?.question_started_at || room.status !== "playing") {
+      setSecondsLeft(20);
+      return;
+    }
+
+    function updateTimer() {
+      const startedAt = new Date(room!.question_started_at!).getTime();
+      const elapsed = Math.floor((Date.now() - startedAt) / 1000);
+      setSecondsLeft(Math.max(0, 20 - elapsed));
+    }
+
+    updateTimer();
+    const interval = setInterval(updateTimer, 250);
+
+    return () => clearInterval(interval);
+  }, [room?.question_started_at, room?.status]);
+
+  async function startGame() {
+    if (!supabase || !room) return;
+
+    setStarting(true);
+    setMessage("");
+
+    try {
+      const { error } = await supabase.rpc("start_room_game", {
+        p_room_id: room.id,
+      });
+
+      if (error) throw error;
+
+      setMessage("La partie commence !");
+    } catch (error) {
+      console.error("Erreur lancement :", error);
+      const details =
+        error instanceof Error ? error.message : String(error);
+      setMessage("Impossible de lancer la partie : " + details);
+    } finally {
+      setStarting(false);
+    }
+  }
+
   return (
     <main className="page-shell">
       <nav className="topbar">
         <a className="brand" href="/">
           <span className="brand-mark">Q</span> QUIZ <b>ARENA</b>
         </a>
-        <span className="online-pill"><i /> Salle d'attente</span>
+        <span className="online-pill">
+          <i /> {room?.status === "playing" ? "Partie en cours" : "Salle d'attente"}
+        </span>
       </nav>
 
       <section className="hero">
@@ -148,86 +246,157 @@ setRoom(currentRoom);
             <h2>Chargement...</h2>
           ) : room ? (
             <>
-              <div className="card-heading">
-                <div>
-                  <span className="step-label">TA SALLE DE JEU</span>
-                  <h2>En attente des joueurs</h2>
-                </div>
-                <span className="sparkle">✳</span>
-              </div>
+              {room.status === "waiting" ? (
+                <>
+                  <div className="card-heading">
+                    <div>
+                      <span className="step-label">TA SALLE DE JEU</span>
+                      <h2>En attente des joueurs</h2>
+                    </div>
+                    <span className="sparkle">✳</span>
+                  </div>
 
-              <p>Code de la salle</p>
-              <h1>{room.code}</h1>
-              <p>Catégorie : {room.category}</p>
-              <div
-  style={{
-    background: "white",
-    padding: "20px",
-    borderRadius: "16px",
-    margin: "20px auto",
-    textAlign: "center",
-    maxWidth: "260px",
-  }}
->
-  <p style={{ color: "#333", fontWeight: "bold" }}>
-    Scanne ce QR Code pour rejoindre la salle
-  </p>
+                  <p>Code de la salle</p>
+                  <h1>{room.code}</h1>
+                  <p>Catégorie : questions aléatoires parmi les six catégories</p>
 
-  <QRCodeSVG
-    value={`https://quiz-arena-rtvm.vercel.app/?code=${room.code}`}
-    size={200}
-    level="H"
-    includeMargin
-  />
+                  <div
+                    style={{
+                      background: "white",
+                      padding: "20px",
+                      borderRadius: "16px",
+                      margin: "20px auto",
+                      textAlign: "center",
+                      maxWidth: "260px",
+                    }}
+                  >
+                    <p style={{ color: "#333", fontWeight: "bold" }}>
+                      Scanne ce QR Code pour rejoindre la salle
+                    </p>
+                    <QRCodeSVG
+                      value={`https://quiz-arena-rtvm.vercel.app/?code=${room.code}`}
+                      size={200}
+                      level="H"
+                      includeMargin
+                    />
+                    <p style={{ color: "#555", fontSize: "13px" }}>
+                      Scanne avec l'appareil photo de ton téléphone
+                    </p>
+                  </div>
 
-  <p style={{ color: "#555", fontSize: "13px" }}>
-    Scanne avec l'appareil photo de ton téléphone
-  </p>
-</div>
+                  <div className="separator">
+                    <span /> JOUEURS PRÉSENTS ({players.length}) <span />
+                  </div>
 
-              <div className="separator">
-                <span /> JOUEURS PRÉSENTS ({players.length}) <span />
-              </div>
+                  {players.map((player) => (
+                    <div
+                      key={player.player_id}
+                      className="notice"
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        marginBottom: "10px",
+                      }}
+                    >
+                      <strong>
+                        {player.username}
+                        {player.player_id === myId ? " (toi)" : ""}
+                      </strong>
+                      {player.player_id === room.host_id && <span>👑 Hôte</span>}
+                    </div>
+                  ))}
 
-              {players.map((player) => (
-                <div
-                  key={player.player_id}
-                  className="notice"
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    marginBottom: "10px",
-                  }}
-                >
-                  <strong>
-                    {player.username}
-                    {player.player_id === myId ? " (toi)" : ""}
-                  </strong>
-
-                  {player.player_id === room.host_id && (
-                    <span>👑 Hôte</span>
+                  {players.length === 0 && (
+                    <p>Pas encore de joueur dans cette salle.</p>
                   )}
-                </div>
-              ))}
 
-              {players.length === 0 && (
-                <p>Pas encore de joueur dans cette salle.</p>
-              )}
+                  {myId === room.host_id ? (
+                    <button
+                      className="primary-button"
+                      onClick={startGame}
+                      disabled={starting || players.length === 0}
+                    >
+                      {starting ? "Lancement..." : "Lancer la partie"}
+                      <span>→</span>
+                    </button>
+                  ) : (
+                    <p>En attente du lancement par l'hôte...</p>
+                  )}
+                </>
+              ) : room.status === "playing" ? (
+                <>
+                  <span className="step-label">
+                    QUESTION {room.question_number} / {room.total_questions}
+                  </span>
 
-              {myId === room.host_id ? (
-                <button className="primary-button" disabled>
-                  Lancer la partie (bientôt disponible)
-                </button>
+                  <h2>La partie est lancée !</h2>
+
+                  <div
+                    style={{
+                      fontSize: "42px",
+                      fontWeight: "bold",
+                      textAlign: "center",
+                      color: secondsLeft === 0 ? "#d33" : "#7657e8",
+                      margin: "20px",
+                    }}
+                  >
+                    00:{String(secondsLeft).padStart(2, "0")}
+                  </div>
+
+                  {question ? (
+                    <>
+                      <p style={{ fontWeight: "bold" }}>
+                        Catégorie : {question.category}
+                      </p>
+                      <h2>{question.question}</h2>
+
+                      <div
+                        style={{
+                          display: "grid",
+                          gridTemplateColumns: "1fr 1fr",
+                          gap: "12px",
+                          marginTop: "24px",
+                        }}
+                      >
+                        {question.options.map((option, index) => (
+                          <div
+                            key={index}
+                            className="notice"
+                            style={{
+                              padding: "18px",
+                              textAlign: "center",
+                              fontWeight: "bold",
+                            }}
+                          >
+                            {option}
+                          </div>
+                        ))}
+                      </div>
+
+                      <p style={{ marginTop: "20px" }}>
+                        Prépare ta réponse !
+                      </p>
+                    </>
+                  ) : (
+                    <p>Chargement de la question...</p>
+                  )}
+
+                  {secondsLeft === 0 && (
+                    <p className="notice">
+                      Temps écoulé ! La suite du jeu sera bientôt disponible.
+                    </p>
+                  )}
+                </>
               ) : (
-                <p>En attente du lancement par l'hôte...</p>
+                <h2>La partie est terminée.</h2>
               )}
             </>
           ) : (
             <h2>{message}</h2>
           )}
 
-          {message && !loading && room && (
+          {message && !loading && (
             <p className="notice" role="status">{message}</p>
           )}
         </div>
