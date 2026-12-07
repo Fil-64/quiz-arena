@@ -275,7 +275,7 @@ async function joinRoom() {
               placeholder="Exemple : SuperJoueur"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              maxLength={15}
+              maxLength={20}
             />
           </div>
           <div className="categories">
