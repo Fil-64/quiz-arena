@@ -53,7 +53,7 @@ export default function RoomPage() {
   const [answerLoading, setAnswerLoading] = useState(false);
 
   // Empêche les appels répétés pour une même question sur cet appareil.
-  const advanceAttemptRef = useRef<Set<string>>(new Set());
+  const advanceInFlightRef = useRef(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -230,68 +230,72 @@ export default function RoomPage() {
   }, [room?.question_started_at, room?.status]);
 
   // Passage automatique à la question suivante.
-  useEffect(() => {
-    if (
-      !supabase ||
-      !room ||
-      room.status !== "playing" ||
-      !room.current_question_id ||
-      !room.question_started_at
-    ) {
-      return;
-    }
+// Passage automatique à la question suivante.
+useEffect(() => {
+  if (
+    !supabase ||
+    !room ||
+    room.status !== "playing" ||
+    !room.current_question_id ||
+    !room.question_started_at ||
+    secondsLeft > 0
+  ) {
+    return;
+  }
 
-    const deadline =
-      new Date(room.question_started_at).getTime() + 15_000;
+  let active = true;
 
-    if (Date.now() < deadline) return;
+  async function advanceQuestion() {
+    if (advanceInFlightRef.current) return;
 
-    const questionKey = `${room.id}:${room.current_question_id}`;
+    advanceInFlightRef.current = true;
 
-    if (advanceAttemptRef.current.has(questionKey)) return;
+    try {
+      const { data, error } = await supabase!.rpc(
+        "advance_room_question",
+        {
+          p_room_id: room!.id,
+        }
+      );
 
-    advanceAttemptRef.current.add(questionKey);
+      if (error) throw error;
 
-    let active = true;
+      if (active && data?.finished) {
+        setMessage("La partie est terminée !");
+      }
+    } catch (error) {
+      console.error("Erreur passage à la question suivante :", error);
 
-    async function advanceQuestion() {
-      try {
-        const { data, error } = await supabase!.rpc(
-          "advance_room_question",
-          {
-            p_room_id: room!.id,
-          }
+      if (active) {
+        const details =
+          error instanceof Error ? error.message : String(error);
+
+        setMessage(
+          "Nouvelle tentative de passage à la question suivante..."
         );
 
-        if (error) throw error;
-
-        if (active && data?.finished) {
-          setMessage("La partie est terminée !");
-        }
-      } catch (error) {
-        console.error("Erreur passage à la question suivante :", error);
-
-        if (active) {
-          const details =
-            error instanceof Error ? error.message : String(error);
-
-          setMessage("Impossible de passer à la question suivante : " + details);
-        }
+        console.error(details);
       }
+    } finally {
+      advanceInFlightRef.current = false;
     }
+  }
 
-    advanceQuestion();
+  advanceQuestion();
 
-    return () => {
-      active = false;
-    };
-  }, [
-    room?.id,
-    room?.status,
-    room?.current_question_id,
-    room?.question_started_at,
-    secondsLeft,
-  ]);
+  const interval = setInterval(advanceQuestion, 1500);
+
+  return () => {
+    active = false;
+    clearInterval(interval);
+  };
+}, [
+  room?.id,
+  room?.status,
+  room?.current_question_id,
+  room?.question_started_at,
+  secondsLeft,
+]);
 
   async function startGame() {
     if (!supabase || !room) return;
