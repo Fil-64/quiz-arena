@@ -42,7 +42,7 @@ export default function RoomPage() {
   const [message, setMessage] = useState("Chargement de la salle...");
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(20);
+  const [secondsLeft, setSecondsLeft] = useState(15);
 
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [answerResult, setAnswerResult] = useState<{
@@ -213,14 +213,14 @@ export default function RoomPage() {
   // Compte à rebours synchronisé grâce à l'heure enregistrée dans Supabase.
   useEffect(() => {
     if (!room?.question_started_at || room.status !== "playing") {
-      setSecondsLeft(20);
+      setSecondsLeft(15);
       return;
     }
 
     function updateTimer() {
       const startedAt = new Date(room!.question_started_at!).getTime();
       const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      setSecondsLeft(Math.max(0, 20 - elapsed));
+      setSecondsLeft(Math.max(0, 15 - elapsed));
     }
 
     updateTimer();
@@ -242,7 +242,7 @@ export default function RoomPage() {
     }
 
     const deadline =
-      new Date(room.question_started_at).getTime() + 20_000;
+      new Date(room.question_started_at).getTime() + 15_000;
 
     if (Date.now() < deadline) return;
 
