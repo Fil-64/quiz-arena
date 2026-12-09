@@ -5,18 +5,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
-const categories = [
-  "Mix général",
-  "Sciences",
-  "Histoire",
-  "Géographie",
-  "Arts & culture",
-  "Sport",
-];
-
 export default function Home() {
   const router = useRouter();
-  const [category, setCategory] = useState("Mix général");
+  const category = "Toutes";
   const [roomCode, setRoomCode] = useState("");
   const [message, setMessage] = useState("");
   const [createdCode, setCreatedCode] = useState("");
@@ -262,7 +253,7 @@ async function joinRoom() {
           <div className="card-heading">
             <div>
               <span className="step-label">01 / PRÉPARE TON DÉFI</span>
-              <h2>Choisis ta catégorie</h2>
+              <h2>Catégories aléatoires</h2>
             </div>
             <span className="sparkle">✳</span>
           </div>
@@ -278,23 +269,9 @@ async function joinRoom() {
               maxLength={20}
             />
           </div>
-          <div className="categories">
-            {categories.map((item, index) => (
-              <button
-                key={item}
-                className={`category ${
-                  category === item ? "selected" : ""
-                }`}
-                onClick={() => setCategory(item)}
-              >
-                <span className="category-icon">
-                  {["🎯", "🧪", "🏛️", "🌍", "🎨", "🏆"][index]}
-                </span>
-                <span>{item}</span>
-                {category === item && <span className="check">✓</span>}
-              </button>
-            ))}
-          </div>
+          <p>
+  Les questions seront choisies au hasard parmi les 6 catégories !
+</p>
 
           <button
             className="primary-button"
